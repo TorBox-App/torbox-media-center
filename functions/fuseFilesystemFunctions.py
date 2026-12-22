@@ -37,14 +37,18 @@ class VirtualFileSystem:
             for f in self.files:
                 original_path = f.get("path")
                 if original_path:
-                    # Split the path into parts
-                    parts = original_path.split('/')
-                    current_path = '/'
-                    for part in parts[:-1]:  # Skip the filename
-                        if part not in structure.get(current_path, set()):
-                            structure.setdefault(current_path, set()).add(part)
-                            current_path = f"{current_path}{part}/"
-                            structure.setdefault(current_path, set())
+                    # Directory keys never carry a trailing slash (except root),
+                    # because FUSE queries getattr()/readdir() without one.
+                    parts = original_path.strip('/').split('/')
+                    current_path = ''
+                    for part in parts[:-1]:  # directories
+                        parent_key = current_path or '/'
+                        structure.setdefault(parent_key, set()).add(part)
+                        current_path = f"{current_path}/{part}"
+                        structure.setdefault(current_path, set())
+                    # Register the filename under its parent so readdir() lists it
+                    leaf_key = current_path or '/'
+                    structure.setdefault(leaf_key, set()).add(parts[-1])
             # Ensure consistent ordering
             for key in structure:
                 structure[key] = sorted([item for item in structure[key] if item is not None])
