@@ -44,6 +44,15 @@ def generateFolderPath(data: dict) -> str | None:
           
       return folder_path
 
+def isStrmFileCurrent(strm_path: str, url: str) -> bool:
+    """
+    Checks if the strm file already exists with the same url.
+    """
+    if not os.path.isfile(strm_path):
+        return False
+    with open(strm_path, "rb") as file:
+        return file.read() == url.encode()
+
 def generateStremFile(file_path: str, url: str, type: str, file_name: str, download=None):
     if RAW_MODE:
         original_path = download.get("path")
@@ -59,6 +68,9 @@ def generateStremFile(file_path: str, url: str, type: str, file_name: str, downl
         full_path = os.path.join(MOUNT_PATH, type, file_path)
     try:
         os.makedirs(full_path, exist_ok=True)
+        # rewriting an unchanged file updates its modification time, which makes media servers process it again
+        if isStrmFileCurrent(f"{full_path}/{file_name}.strm", url):
+            return True
         with open(f"{full_path}/{file_name}.strm", "w") as file:
             file.write(url)
         logging.debug(f"Created strm file: {full_path}/{file_name}.strm")
