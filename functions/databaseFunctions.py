@@ -33,9 +33,9 @@ def getDatabaseLock(name: str = "db"):
     getDatabase(name)
     return db_locks.get(name)
 
-def clearDatabase(type: str):
+def replaceData(data: list[dict], type: str):
     """
-    Clears the entire database with thread safety.
+    Replaces everything in the database with the given data, with thread safety.
     """
     db = getDatabase(type)
     db_lock = getDatabaseLock(type)
@@ -46,26 +46,10 @@ def clearDatabase(type: str):
     with db_lock:
         try:
             db.truncate()
-            return True, "Database cleared successfully."
+            db.insert_multiple(data)
+            return True, "Data replaced successfully."
         except Exception as e:
-            return False, f"Error clearing the database: {e}"
-    
-def insertData(data: dict, type: str):
-    """
-    Inserts data into the database with thread safety.
-    """
-    db = getDatabase(type)
-    db_lock = getDatabaseLock(type)
-    
-    if db is None or db_lock is None:
-        return False, "Database connection failed."
-    
-    with db_lock:
-        try:
-            db.insert(data)
-            return True, "Data inserted successfully."
-        except Exception as e:
-            return False, f"Error inserting data. {e}"
+            return False, f"Error replacing data. {e}"
     
 def getAllData(type: str):
     """

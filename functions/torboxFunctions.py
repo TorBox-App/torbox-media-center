@@ -5,7 +5,7 @@ import PTN
 from library.torbox import TORBOX_API_KEY
 from library.app import SCAN_METADATA
 from functions.mediaFunctions import constructSeriesTitle, cleanTitle, cleanYear
-from functions.databaseFunctions import insertData
+from functions.databaseFunctions import replaceData
 import os
 import logging
 import traceback
@@ -57,7 +57,6 @@ def process_file(item, file, type):
     metadata, _, _ = searchMetadata(title_data.get("title", file.get("short_name")), title_data, file.get("short_name"), f"{item.get('name')} {file.get('short_name')}", item.get("hash"), item.get("name"))
     data.update(metadata)
     logging.debug(data)
-    insertData(data, type.value)
     return data
 
 def getUserDownloads(type: DownloadType):
@@ -93,6 +92,9 @@ def getUserDownloads(type: DownloadType):
             break
 
     if not file_data:
+        success, detail = replaceData([], type.value)
+        if not success:
+            return None, False, detail
         return None, True, f"No {type.value} found."
     
     logging.debug(f"Fetched {len(file_data)} {type.value} items from API.")
@@ -129,6 +131,11 @@ def getUserDownloads(type: DownloadType):
                 item, file = future_to_file[future]
                 logging.error(f"Error processing file {file.get('short_name', 'unknown')}: {e}")
                 logging.error(traceback.format_exc())
+
+    # the old list stays in use until the new one is complete, so an error or a running refresh does not hide downloads
+    success, detail = replaceData(files, type.value)
+    if not success:
+        return None, False, detail
             
     return files, True, f"{type.value.capitalize()} fetched successfully."
 
